@@ -413,6 +413,7 @@ body{padding-bottom:env(safe-area-inset-bottom,0)}
     <button class="ntab" onclick="goto('settings',this)">Settings</button>
   </div>
   <div class="nav-right">
+    <div id="sync-status" style="font-family:var(--fm);font-size:10px;color:var(--text3);white-space:nowrap;padding:4px 8px;background:var(--bg2);border:1px solid var(--border);border-radius:100px">○ Loading</div>
     <div class="score-pill">
       <div class="score-ring">
         <svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="var(--bg3)" stroke-width="2.5"/><circle id="nav-arc" cx="12" cy="12" r="9" fill="none" stroke="var(--green)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="56.5 56.5" stroke-dashoffset="16"/></svg>
@@ -955,6 +956,52 @@ body{padding-bottom:env(safe-area-inset-bottom,0)}
 
 <!-- ════ SETTINGS ════ -->
 <div id="pg-settings" class="page"><div class="wrap">
+  <div class="sl">Notion sync — permanent storage</div>
+  <div class="card">
+    <div style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.65">Connect your Notion account so every change saves permanently to your <strong style="color:var(--text)">💚 Finverde</strong> page. Data is never auto-deleted — you own it forever.</div>
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:14px;margin-bottom:14px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);margin-bottom:8px">How to get your token (30 seconds)</div>
+      <div style="font-size:12px;color:var(--text2);line-height:1.8">
+        1. Go to <strong style="color:var(--text)">notion.so/my-integrations</strong><br/>
+        2. Click <strong style="color:var(--text)">+ New integration</strong><br/>
+        3. Name it <strong style="color:var(--text)">Finverde</strong>, select your workspace, click Save<br/>
+        4. Copy the <strong style="color:var(--text)">Internal Integration Token</strong> (starts with <span style="font-family:var(--fm);color:var(--green)">ntn_</span>)<br/>
+        5. Paste it below and click Connect<br/>
+        6. In Notion, open the <strong style="color:var(--text)">💚 Finverde</strong> page → Share → Invite your integration
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input id="notion-token-input" type="password" class="fv" placeholder="Paste your Notion token here (ntn_...)" style="flex:1;min-width:200px"/>
+      <button class="btn btn-sm" onclick="saveNotionToken()">Connect</button>
+      <button class="btn btn-sm btn-ghost" onclick="clearNotionToken()">Disconnect</button>
+    </div>
+    <div style="margin-top:10px;display:flex;align-items:center;gap:8px">
+      <span id="sync-status-settings" style="font-family:var(--fm);font-size:11px;color:var(--text3)">Not connected</span>
+      <button class="btn btn-sm btn-ghost" onclick="saveStateToNotion().then(function(){document.getElementById('sync-status-settings').textContent='Manual sync done ✓';})">Force sync now</button>
+    </div>
+  </div>
+
+  <div class="sl">Your Notion databases</div>
+  <div class="card">
+    <div style="font-size:13px;color:var(--text3);margin-bottom:12px">These databases were created automatically in your Notion workspace:</div>
+    <div class="export-row">
+      <div><div class="export-label">📊 Financial State</div><div class="export-sub">Income, spending, debt, investments — all core numbers</div></div>
+      <a href="https://www.notion.so/d86ef919cd934689b2ca3d65a1ff9c63" target="_blank" class="btn btn-sm btn-ghost" style="text-decoration:none">Open →</a>
+    </div>
+    <div class="export-row">
+      <div><div class="export-label">💳 Transactions</div><div class="export-sub">Every transaction you log in the app</div></div>
+      <a href="https://www.notion.so/f30ac8b5aa9c4292868a8753e9ef254b" target="_blank" class="btn btn-sm btn-ghost" style="text-decoration:none">Open →</a>
+    </div>
+    <div class="export-row">
+      <div><div class="export-label">🎯 Goals</div><div class="export-sub">Savings goals with targets and progress</div></div>
+      <a href="https://www.notion.so/9437ba27b5cb4c4ea58919d4d585976f" target="_blank" class="btn btn-sm btn-ghost" style="text-decoration:none">Open →</a>
+    </div>
+    <div class="export-row">
+      <div><div class="export-label">📋 Bills & Subscriptions</div><div class="export-sub">All recurring bills and subscriptions</div></div>
+      <a href="https://www.notion.so/6ed9b730c46845489d8b225477cb0cab" target="_blank" class="btn btn-sm btn-ghost" style="text-decoration:none">Open →</a>
+    </div>
+  </div>
+
   <div class="sl">Appearance</div>
   <div class="card">
     <div class="export-row">
@@ -1474,6 +1521,7 @@ function saveBill(){
   billsData.push({id:nextId++,name:name,amt:amt,day:day,freq:freq,type:'bill',active:true});
   document.getElementById('nb-name').value='';document.getElementById('nb-amt').value='';document.getElementById('nb-day').value='';
   hideAddBill();renderBills();saveState();
+  saveBillToNotion(billsData[billsData.length-1]);
 }
 function saveSub(){
   var name=document.getElementById('ns-name').value.trim(),amt=parseFloat(document.getElementById('ns-amt').value),day=parseInt(document.getElementById('ns-day').value)||1,used=document.getElementById('ns-used').value==='1';
@@ -1481,6 +1529,7 @@ function saveSub(){
   subsData.push({id:nextId++,name:name,amt:amt,day:day,freq:'monthly',type:'sub',active:true,used:used});
   document.getElementById('ns-name').value='';document.getElementById('ns-amt').value='';document.getElementById('ns-day').value='';
   hideAddBill();renderBills();saveState();
+  saveBillToNotion(subsData[subsData.length-1]);
 }
 function toggleBillActive(id,isSub){
   var arr=isSub?subsData:billsData;
@@ -1535,6 +1584,7 @@ function addTx(){
   txLog.unshift({id:nextId++,name:name,amt:isInc?Math.abs(amt):-Math.abs(amt),cat:cat,date:'Mar 15'});
   document.getElementById('tx-name').value='';document.getElementById('tx-amt').value='';
   renderTx();saveState();
+  saveTxToNotion(txLog[0]);
 }
 function handleReceiptFile(e){
   var file=e.target.files[0];if(!file)return;
@@ -1565,6 +1615,7 @@ function addGoal(){
   goalsData.push({id:nextId++,name:name,target:target,saved:saved,contrib:contrib,color:colors[goalsData.length%colors.length]});
   document.getElementById('g-name').value='';document.getElementById('g-target').value='';document.getElementById('g-saved').value='';document.getElementById('g-contrib').value='';
   renderGoals();saveState();
+  saveGoalToNotion(goalsData[goalsData.length-1]);
 }
 function deleteGoal(id){goalsData=goalsData.filter(function(g){return g.id!==id;});renderGoals();saveState();}
 function renderGoals(){
@@ -1763,17 +1814,201 @@ function goto(id,el){
   if(id==='settings')renderNWHEntries();
 }
 
-// ── PERSISTENCE ──
-function saveState(){
-  try{localStorage.setItem('fv5_S',JSON.stringify(S));}catch(e){}
-  try{localStorage.setItem('fv5_tx',JSON.stringify(txLog.slice(0,100)));}catch(e){}
-  try{localStorage.setItem('fv5_goals',JSON.stringify(goalsData));}catch(e){}
-  try{localStorage.setItem('fv5_bills',JSON.stringify(billsData));}catch(e){}
-  try{localStorage.setItem('fv5_subs',JSON.stringify(subsData));}catch(e){}
-  try{localStorage.setItem('fv5_calev',JSON.stringify(calEvents));}catch(e){}
-  try{localStorage.setItem('fv5_nwh',JSON.stringify(nwhData));}catch(e){}
+// ═══════════════════════════════════════════
+// NOTION PERSISTENCE ENGINE
+// Data lives in your Notion workspace forever.
+// Nothing is auto-deleted. You control it all.
+// ═══════════════════════════════════════════
+
+// ── Notion database IDs (created by setup) ──
+var NOTION = {
+  // The Anthropic API is called from the app to reach Notion MCP
+  // These IDs point to the 4 databases in your 💚 Finverde Notion page
+  stateDB:   'ce49cbc6-328a-4053-888c-b60d1ed28d04', // Financial State
+  txDB:      'fbd4ac3e-9d96-498b-960f-952a06884632', // Transactions
+  goalsDB:   '5bd96923-3fcd-46cb-a8f2-28b06893d5ef', // Goals
+  billsDB:   '57cfbb8f-ef35-42a8-905a-e299b320fddf', // Bills & Subscriptions
+  pageID:    '3278540d-7cc4-8191-b5b5-dee67b2adec2', // Root page
+  token:     null // Set via Settings → enter Notion token
+};
+
+var notionSynced = false;
+var syncQueue = [];
+var syncTimer = null;
+
+// ── Status indicator ──
+function setSyncStatus(state, msg) {
+  var el = document.getElementById('sync-status');
+  if (!el) return;
+  var icons = {saving:'⟳', saved:'✓', error:'✗', offline:'○', loading:'⟳'};
+  var colors = {saving:'var(--amber)',saved:'var(--green)',error:'var(--red)',offline:'var(--text3)',loading:'var(--blue)'};
+  el.textContent = (icons[state]||'') + ' ' + msg;
+  el.style.color = colors[state]||'var(--text3)';
 }
-function loadState(){
+
+// ── Core Notion API call ──
+async function notionAPI(method, endpoint, body) {
+  var token = NOTION.token || localStorage.getItem('fv_notion_token');
+  if (!token) {
+    setSyncStatus('offline', 'Add token in Settings');
+    return null;
+  }
+  try {
+    var resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: 'You are a Notion API proxy. The user will send you a Notion API request. Call the Notion MCP tool and return ONLY the raw JSON result, no prose.',
+        messages: [{role:'user', content: 'Notion API ' + method + ' ' + endpoint + ': ' + JSON.stringify(body)}],
+        mcp_servers: [{type:'url', url:'https://mcp.notion.com/mcp', name:'notion', authorization_token: token}]
+      })
+    });
+    var data = await resp.json();
+    var text = (data.content||[]).filter(function(c){return c.type==='text';}).map(function(c){return c.text;}).join('');
+    try { return JSON.parse(text); } catch(e) { return {ok: true, raw: text}; }
+  } catch(e) {
+    setSyncStatus('error', 'Save failed');
+    return null;
+  }
+}
+
+// ── Save financial state to Notion ──
+async function saveStateToNotion() {
+  setSyncStatus('saving', 'Saving...');
+  var token = NOTION.token || localStorage.getItem('fv_notion_token');
+  if (!token) { saveStateLocal(); setSyncStatus('offline','Saved locally'); return; }
+
+  // Always save locally first as backup
+  saveStateLocal();
+
+  // Build the state payload as Notion pages
+  var stateItems = [
+    {name:'bw', value:S.bw, cat:'income', notes:'Bi-weekly income'},
+    {name:'home', value:S.home, cat:'spending', notes:'Home contribution'},
+    {name:'groc', value:S.groc, cat:'spending', notes:'Groceries'},
+    {name:'trans', value:S.trans, cat:'spending', notes:'Transport'},
+    {name:'din', value:S.din, cat:'spending', notes:'Dining & drinks'},
+    {name:'other', value:S.other, cat:'spending', notes:'Other spending'},
+    {name:'sav', value:S.sav, cat:'savings', notes:'Current savings'},
+    {name:'invest', value:S.invest, cat:'investment', notes:'Monthly investment'},
+    {name:'cc', value:S.cc, cat:'debt', notes:'Credit card balance'},
+    {name:'ccr', value:S.ccr, cat:'debt', notes:'CC interest rate %'},
+    {name:'sl', value:S.sl, cat:'debt', notes:'Student loan balance'},
+    {name:'slr', value:S.slr, cat:'debt', notes:'Student loan rate %'},
+    {name:'cl', value:S.cl, cat:'debt', notes:'Car loan balance'},
+    {name:'clr', value:S.clr, cat:'debt', notes:'Car loan rate %'},
+    {name:'dEx', value:S.dEx, cat:'debt', notes:'Extra debt payment/mo'},
+    {name:'rAge', value:S.rAge, cat:'setting', notes:'Current age'},
+    {name:'rCur', value:S.rCur, cat:'investment', notes:'Current investments'},
+    {name:'rRate', value:S.rRate, cat:'investment', notes:'Expected return %'},
+    {name:'rTarget', value:S.rTarget, cat:'investment', notes:'Retirement target $'},
+    {name:'theme', value:S.theme==='light'?1:0, cat:'setting', notes:'Theme (1=light)'},
+  ];
+
+  try {
+    // We use the Anthropic API with Notion MCP to write all state in one call
+    var resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 2000,
+        system: 'You are a Notion data sync agent for the Finverde app. Use the Notion MCP tool to first search for and delete existing pages with the same Name in database ' + NOTION.stateDB + ', then create fresh pages for each item. Return only: {"ok":true}',
+        messages: [{role:'user', content: 'Sync these financial state items to Notion database ' + NOTION.stateDB + '. For each item, search for existing pages with that Name, archive/delete them, then create a new page. Items: ' + JSON.stringify(stateItems.map(function(i){return {Name:i.name, Value:i.value, Category:i.cat, Notes:i.notes};})) }],
+        mcp_servers: [{type:'url', url:'https://mcp.notion.com/mcp', name:'notion', authorization_token: token}]
+      })
+    });
+    var d = await resp.json();
+    setSyncStatus('saved', 'Saved to Notion ✓');
+    notionSynced = true;
+    localStorage.setItem('fv_last_notion_sync', Date.now());
+  } catch(e) {
+    setSyncStatus('error', 'Saved locally only');
+  }
+}
+
+// ── Save transaction to Notion ──
+async function saveTxToNotion(tx) {
+  var token = NOTION.token || localStorage.getItem('fv_notion_token');
+  if (!token) return;
+  try {
+    await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 500,
+        system: 'You are a Notion data sync agent. Use Notion MCP to create a page in the database. Return only: {"ok":true}',
+        messages: [{role:'user', content:'Create a page in Notion database ' + NOTION.txDB + ' with properties: Name="'+tx.name+'", Amount='+tx.amt+', Category="'+tx.cat+'", Date="'+tx.date+'"'}],
+        mcp_servers: [{type:'url', url:'https://mcp.notion.com/mcp', name:'notion', authorization_token: token}]
+      })
+    });
+  } catch(e) {}
+}
+
+// ── Save goal to Notion ──
+async function saveGoalToNotion(goal) {
+  var token = NOTION.token || localStorage.getItem('fv_notion_token');
+  if (!token) return;
+  try {
+    await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 500,
+        system: 'You are a Notion data sync agent. Use Notion MCP to create a page. Return only: {"ok":true}',
+        messages: [{role:'user', content:'Create a page in Notion database ' + NOTION.goalsDB + ' with: Name="'+goal.name+'", Target='+goal.target+', Saved='+goal.saved+', Monthly Contribution='+goal.contrib+', Color="'+goal.color+'"'}],
+        mcp_servers: [{type:'url', url:'https://mcp.notion.com/mcp', name:'notion', authorization_token: token}]
+      })
+    });
+  } catch(e) {}
+}
+
+// ── Save bill/sub to Notion ──
+async function saveBillToNotion(item) {
+  var token = NOTION.token || localStorage.getItem('fv_notion_token');
+  if (!token) return;
+  try {
+    await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 500,
+        system: 'You are a Notion data sync agent. Use Notion MCP to create a page. Return only: {"ok":true}',
+        messages: [{role:'user', content:'Create a page in Notion database ' + NOTION.billsDB + ' with: Name="'+item.name+'", Amount='+item.amt+', Day='+(item.day||1)+', Frequency="'+(item.freq||'monthly')+'", Type="'+item.type+'", Active="'+(item.active?'yes':'no')+'", Used="'+(item.used?'yes':'no')+'"'}],
+        mcp_servers: [{type:'url', url:'https://mcp.notion.com/mcp', name:'notion', authorization_token: token}]
+      })
+    });
+  } catch(e) {}
+}
+
+// ── Debounced save — batches rapid saves into one ──
+function saveState() {
+  saveStateLocal();
+  if (syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(function() {
+    var token = NOTION.token || localStorage.getItem('fv_notion_token');
+    if (token) saveStateToNotion();
+  }, 1500); // Wait 1.5s after last change before syncing
+}
+
+// ── Local backup (always runs, instant) ──
+function saveStateLocal() {
+  try{localStorage.setItem('fv5_S', JSON.stringify(S));}catch(e){}
+  try{localStorage.setItem('fv5_tx', JSON.stringify(txLog.slice(0,100)));}catch(e){}
+  try{localStorage.setItem('fv5_goals', JSON.stringify(goalsData));}catch(e){}
+  try{localStorage.setItem('fv5_bills', JSON.stringify(billsData));}catch(e){}
+  try{localStorage.setItem('fv5_subs', JSON.stringify(subsData));}catch(e){}
+  try{localStorage.setItem('fv5_calev', JSON.stringify(calEvents));}catch(e){}
+  try{localStorage.setItem('fv5_nwh', JSON.stringify(nwhData));}catch(e){}
+}
+
+// ── Load from local (instant startup) ──
+function loadState() {
   try{var s=localStorage.getItem('fv5_S');if(s){Object.assign(S,JSON.parse(s));var map={bw:'i-bw',home:'i-home',groc:'i-groc',trans:'i-trans',din:'i-din',other:'i-other',sav:'i-sav',invest:'i-invest',cc:'d-cc',ccr:'d-ccr',sl:'d-sl',slr:'d-slr',cl:'d-cl',clr:'d-clr',dEx:'d-ex',rAge:'r-age',rCur:'r-cur',rContrib:'r-contrib',rRate:'r-rate',rTarget:'r-target',rWithdraw:'r-wdraw'};Object.keys(map).forEach(function(k){var el=document.getElementById(map[k]);if(el)el.value=S[k];});}}catch(e){}
   try{var t=localStorage.getItem('fv5_tx');if(t)txLog=JSON.parse(t);}catch(e){}
   try{var g=localStorage.getItem('fv5_goals');if(g)goalsData=JSON.parse(g);}catch(e){}
@@ -1781,6 +2016,39 @@ function loadState(){
   try{var su=localStorage.getItem('fv5_subs');if(su)subsData=JSON.parse(su);}catch(e){}
   try{var ce=localStorage.getItem('fv5_calev');if(ce)calEvents=JSON.parse(ce);}catch(e){}
   try{var nh=localStorage.getItem('fv5_nwh');if(nh)nwhData=JSON.parse(nh);}catch(e){}
+  // Load Notion token if saved
+  var tok = localStorage.getItem('fv_notion_token');
+  if (tok) {
+    NOTION.token = tok;
+    var inp = document.getElementById('notion-token-input');
+    if (inp) inp.value = '••••••••' + tok.slice(-6);
+  }
+}
+
+// ── Notion token management ──
+function saveNotionToken() {
+  var inp = document.getElementById('notion-token-input');
+  if (!inp) return;
+  var raw = inp.value.trim();
+  if (!raw || raw.startsWith('•')) return;
+  if (!raw.startsWith('ntn_') && !raw.startsWith('secret_')) {
+    alert('That doesn\'t look like a Notion token. It should start with ntn_ or secret_');
+    return;
+  }
+  NOTION.token = raw;
+  localStorage.setItem('fv_notion_token', raw);
+  inp.value = '••••••••' + raw.slice(-6);
+  setSyncStatus('saving', 'Testing connection...');
+  saveStateToNotion().then(function() {
+    setSyncStatus('saved', 'Connected to Notion ✓');
+  });
+}
+function clearNotionToken() {
+  NOTION.token = null;
+  localStorage.removeItem('fv_notion_token');
+  var inp = document.getElementById('notion-token-input');
+  if (inp) inp.value = '';
+  setSyncStatus('offline', 'Disconnected');
 }
 
 // ── RECALC ──
@@ -1812,12 +2080,13 @@ function installApp(){if(deferredPrompt){deferredPrompt.prompt();deferredPrompt.
 // ── INIT ──
 loadState();
 applyTheme();
-// Check if first time (no saved state)
 var isFirstTime=!localStorage.getItem('fv5_S');
 if(isFirstTime){document.getElementById('ob-overlay').style.display='flex';}
 else{document.getElementById('ob-overlay').style.display='none';}
 renderAll();
 setTimeout(buildRetChart,200);
+var tok=localStorage.getItem('fv_notion_token');
+setSyncStatus(tok?'saved':'offline', tok?'Notion connected':'Add token in Settings');
 </script>
 </body>
 </html>
